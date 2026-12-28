@@ -1,22 +1,26 @@
 #include <iostream>
 #include <random>
-#include <fstream>
+#include <pqxx/pqxx>
+#include <cstdlib>
 using namespace std;
 
 int main() {
-    const int lo = 9;
-    ifstream wejscie;
-    string naglowek[4];
+    const int lo = 7;
     string tabdan[lo][4];
-    wejscie.open("baza_danych.txt");
-    for(int i=0; i<4;i++){
-        wejscie >> naglowek[i];
-    }
-    for(int i=0; i<lo; i++){
-        for(int j=0; j<=3; j++){
-            wejscie >> tabdan[i][j];
-        }
-    }
+
+    pqxx::connection polaczenie(getenv("DATABASE_URL"));
+pqxx::work transakcja(polaczenie);
+transakcja.exec("LOCK TABLE osoby");
+
+auto wynik = transakcja.exec(
+    "SELECT imie, wylosowany, losowal, kogo_wylosowal FROM osoby");
+
+for (int i = 0; i < lo; i++) {
+    tabdan[i][0] = wynik[i][0].c_str();
+    tabdan[i][1] = wynik[i][1].as<bool>() ? "T" : "N";
+    tabdan[i][2] = wynik[i][2].as<bool>() ? "T" : "N";
+    tabdan[i][3] = wynik[i][3].c_str();
+}
     cout << "Podaj imię: ";
     string imie;
     cin >> imie;
@@ -54,36 +58,23 @@ int main() {
                 }
             }
         }
-        if(znacz>-1){
-            cout << "Osoba którą wylosowałeś/aś: " << tabdan[znacz][0];
-            tabdan[znacz][1]="T";
-            tabdan[userindex][3]=tabdan[znacz][0];
-            tabdan[userindex][2]="T";
-        }else{
-            for(int i=1;i<1000;i++){
-                int los = d(gen);
-                if(tabdan[los][1]=="N" && imie != tabdan[los][0]){
-                    tabdan[los][1]="T";
-                    tabdan[userindex][3]=tabdan[los][0];
-                    tabdan[userindex][2]="T";
-                    cout << "Osoba którą wylosowałeś/aś: " << tabdan[los][0];
-                    break;
-                }
-            }
-        }
+        int los = znacz;
+if (los == -1) {
+    do {
+        los = d(gen);
+    } while (tabdan[los][1] != "N" || los == userindex);
+}
+
+transakcja.exec_params(
+    "UPDATE osoby SET wylosowany = TRUE WHERE imie = $1", tabdan[los][0]);
+transakcja.exec_params(
+    "UPDATE osoby SET losowal = TRUE, kogo_wylosowal = $2 WHERE imie = $1",
+    imie, tabdan[los][0]);
+transakcja.commit();
+
+cout << "Osoba którą wylosowałeś/aś: " << tabdan[los][0];
     }
     cout << " ZAPAMIĘTAJ!!!" << endl;
     cout << "Dzięki za skorzystanie z losownika, możesz już zamknąć stronę" << endl;
     cout << endl << endl << endl;
-    ofstream wyjscie("baza_danych.txt");
-    for(int i=0; i<4;i++){
-        wyjscie << naglowek[i] << " ";
-    }
-    wyjscie << endl;
-    for(int i=0; i<lo;i++){
-        for(int j=0;j<=3;j++){
-            wyjscie << tabdan[i][j] << " ";
-        }
-        wyjscie << endl;
-    }
 }
