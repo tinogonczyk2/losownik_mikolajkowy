@@ -35,6 +35,17 @@ for (int i = 0; i < lo; i++) {
         cout << "niestety imię podano nieprawidłowo, lub nie ma go na liście" << endl;
         return 0;
     }
+    cout << "Podaj otrzymany kod dostępu: ";
+string kod;
+cin >> kod;
+
+auto zgodny = transakcja.exec_params(
+    "SELECT 1 FROM osoby WHERE imie = $1 AND kod = $2", imie, kod);
+
+if (zgodny.empty()) {
+    cout << "Kod nie jest prawidłowy, upewnij się że został wpisany dokładnie" << endl;
+    return 0;
+}
     cout << endl;
     if(tabdan[userindex][2]=="T"){
         cout << "Już losowałeś/aś, a Twoja osoba to " << tabdan[userindex][3];
